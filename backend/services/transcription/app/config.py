@@ -11,8 +11,8 @@ class Settings(BaseSettings):
     # NVIDIA NIM — free LLM
     nvidia_api_key: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
-    nvidia_primary_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
-    nvidia_fallback_model: str = "google/gemma-3-12b-it"
+    nvidia_primary_model: str = "google/gemma-3-12b-it"
+    nvidia_fallback_model: str = "mistralai/mistral-large-4-1t-a52b"
     nvidia_vision_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     nvidia_embed_model: str = "nvidia/nemotron-3.5-embed-1b"
     nvidia_timeout_seconds: float = 30.0

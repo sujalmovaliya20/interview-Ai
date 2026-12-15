@@ -104,3 +104,27 @@ async def test_coach_start_session_handles_mem0_list_response():
 
     assert result["memories_loaded"] == 1
     assert result["session_id"] == "s1"
+
+
+@pytest.mark.asyncio
+async def test_chat_completion_text_falls_back_when_primary_content_is_none():
+    from app.agent.coach_agent import _chat_completion_text
+
+    empty_resp = MagicMock()
+    empty_resp.choices = [MagicMock(message=MagicMock(content=None, reasoning_content=None))]
+
+    ok_resp = MagicMock()
+    ok_resp.choices = [MagicMock(message=MagicMock(content="  Tell me about React hooks.  ", reasoning_content=None))]
+
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = AsyncMock(side_effect=[empty_resp, ok_resp])
+
+    text = await _chat_completion_text(
+        mock_client,
+        messages=[{"role": "user", "content": "hi"}],
+        max_tokens=200,
+        temperature=0.7,
+    )
+    assert text == "Tell me about React hooks."
+    assert mock_client.chat.completions.create.call_count == 2
+

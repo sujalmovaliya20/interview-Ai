@@ -66,6 +66,42 @@ def get_mem0_client():
     logger.error("mem0_init_failed_using_dummy", error=str(e))
     return DummyMem0Client()
 
+async def _chat_completion_text(
+  client: AsyncOpenAI,
+  messages: list[dict],
+  max_tokens: int,
+  temperature: float
+) -> str:
+  """Call primary LLM with automatic fallback and safe extraction when content is None."""
+  last_err: Exception | None = None
+  for model in (settings.nvidia_primary_model, settings.nvidia_fallback_model):
+    if not model:
+      continue
+    try:
+      response = await client.chat.completions.create(
+        model=model,
+        messages=messages,
+        max_tokens=max_tokens,
+        temperature=temperature,
+      )
+      if response.choices:
+        msg = response.choices[0].message
+        content = (msg.content or "").strip()
+        if content:
+          return content
+        reasoning = (getattr(msg, "reasoning_content", None) or "").strip()
+        if reasoning:
+          logger.warning("llm_empty_content_using_reasoning", model=model)
+          return reasoning
+      logger.warning("llm_empty_response_trying_fallback", model=model)
+    except Exception as err:
+      last_err = err
+      logger.warning("llm_call_failed_trying_fallback", model=model, error=str(err))
+  if last_err:
+    raise last_err
+  raise RuntimeError("All configured NVIDIA LLM models returned empty responses")
+
+
 # ── EMBEDDING ──
 async def embed_text(text: str) -> list[float]:
   client = get_llm_client()
@@ -170,13 +206,12 @@ Generate the next most appropriate interview question.
 
 Return ONLY the question text. No preamble."""
 
-  response = await client.chat.completions.create(
-    model=settings.nvidia_primary_model,
+  question = await _chat_completion_text(
+    client,
     messages=[{"role": "user", "content": prompt}],
     max_tokens=200,
     temperature=0.7
   )
-  question = response.choices[0].message.content.strip()
   return {**state, "current_question": question, "current_question_id": None}
 
 # ── NODE 2: EVALUATE ANSWER ──
@@ -250,19 +285,18 @@ Return ONLY valid JSON:
   "follow_up_question": "a follow-up question based on their answer"
 }}"""
 
-    response = await client.chat.completions.create(
-      model=settings.nvidia_primary_model,
+    raw = await _chat_completion_text(
+      client,
       messages=[{"role": "user", "content": eval_prompt}],
       max_tokens=600,
       temperature=0.3  # low temp for consistent evaluation
     )
 
     try:
-      raw = response.choices[0].message.content
       clean = raw.replace("```json", "").replace("```", "").strip()
       evaluation = json.loads(clean)
     except json.JSONDecodeError:
-      logger.error("json_parse_failed", raw_response=response.choices[0].message.content)
+      logger.error("json_parse_failed", raw_response=raw)
       evaluation = {
         "overall_score": 5.0, "star_score": 5.0,
         "clarity_score": 5.0, "technical_score": 5.0,
@@ -360,13 +394,12 @@ Write feedback in this structure:
 Keep it under 150 words. Speak directly to the candidate: "You did..." "Next time, try..."
 Do NOT be generic. Reference what they actually said."""
 
-  response = await client.chat.completions.create(
-    model=settings.nvidia_primary_model,
+  feedback = await _chat_completion_text(
+    client,
     messages=[{"role": "user", "content": feedback_prompt}],
     max_tokens=300,
     temperature=0.7
   )
-  feedback = response.choices[0].message.content.strip()
 
   # Update feedback_text in the latest coach_answers row for this session
   try:
@@ -452,15 +485,14 @@ Return ONLY valid JSON:
   "summary": "2-3 sentence overall assessment"
 }}"""
 
-  response = await client.chat.completions.create(
-    model=settings.nvidia_primary_model,
+  raw = await _chat_completion_text(
+    client,
     messages=[{"role": "user", "content": report_prompt}],
     max_tokens=800,
     temperature=0.3
   )
 
   try:
-    raw = response.choices[0].message.content
     report = json.loads(raw.replace("```json","").replace("```","").strip())
   except Exception as rep_err:
     logger.error("failed_to_parse_report_json", error=str(rep_err))
