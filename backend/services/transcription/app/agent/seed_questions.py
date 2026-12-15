@@ -322,7 +322,7 @@ QUESTIONS = [
 async def embed_text(client: AsyncOpenAI, text: str) -> list[float]:
   """Generate embedding using NVIDIA NIM embedding model."""
   response = await client.embeddings.create(
-    model="nvidia/llama-nemotron-embed-1b-v2",
+    model=settings.nvidia_embed_model,
     input=text,
     encoding_format="float",
     extra_body={"input_type": "query"}

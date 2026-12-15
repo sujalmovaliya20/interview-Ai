@@ -5,7 +5,9 @@ import { RedisSubscriber } from '../lib/redisSubscriber'
 import pino from 'pino'
 import fs from 'fs'
 
-const logger = pino({ level: 'debug' })
+const logger = pino({
+  level: process.env.LOG_LEVEL || (process.env.NODE_ENV === 'production' ? 'info' : 'debug')
+})
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -177,13 +179,11 @@ export function registerSessionHandlers(io: Server, socket: Socket, redisSubscri
     }))
   })
 
-  socket.on('disconnect', () => {
-    logger.info({ userId, reason: socket.disconnected }, 'Socket disconnected')
-    // Find active session room
+  socket.on('disconnect', (reason) => {
+    // Disconnect is already logged in index.ts with userId and reason.
     const sessionRoom = Array.from(socket.rooms).find(r => r.startsWith('session:'))
     if (sessionRoom) {
-      // In a real app we might handle sudden drops differently
-      socket.emit('session_error', { code: 'DISCONNECTED', message: 'Socket disconnected unexpectedly' })
+      logger.debug({ userId, sessionRoom, reason }, 'Socket disconnected while in session room')
     }
   })
 }

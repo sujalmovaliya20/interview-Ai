@@ -6,12 +6,15 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_whisper_model: str = "whisper-large-v3"
     groq_timeout_seconds: float = 8.0
+    groq_rate_limit_cooldown_seconds: float = 30.0
 
     # NVIDIA NIM — free LLM
     nvidia_api_key: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
-    nvidia_primary_model: str = "abacusai/dracarys-llama-3.1-70b-instruct"
-    nvidia_fallback_model: str = "mistralai/mistral-large"
+    nvidia_primary_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
+    nvidia_fallback_model: str = "google/gemma-3-12b-it"
+    nvidia_vision_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    nvidia_embed_model: str = "nvidia/nemotron-3.5-embed-1b"
     nvidia_timeout_seconds: float = 30.0
 
     # Deepgram — transcription fallback

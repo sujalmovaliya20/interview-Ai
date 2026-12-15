@@ -166,7 +166,7 @@ async def analyze_screen(req: AnalyzeScreenRequest):
     )
 
     # Try vision model first
-    vision_model = "microsoft/phi-3.5-vision-instruct"  # free on NVIDIA NIM
+    vision_model = settings.nvidia_vision_model
 
     response = await client.chat.completions.create(
       model=vision_model,

@@ -70,7 +70,7 @@ def get_mem0_client():
 async def embed_text(text: str) -> list[float]:
   client = get_llm_client()
   resp = await client.embeddings.create(
-    model="nvidia/llama-nemotron-embed-1b-v2",
+    model=settings.nvidia_embed_model,
     input=text,
     encoding_format="float",
     extra_body={"input_type": "query"}
@@ -116,9 +116,11 @@ async def generate_question_node(state: CoachState) -> CoachState:
   # Build memory context for personalization
   memory_context = ""
   if user_memories:
-    memory_context = "USER HISTORY:\n" + "\n".join(
-      f"- {m['memory']}" for m in user_memories[:5]
-    )
+    memory_lines = [
+      f"- {m.get('memory', str(m)) if isinstance(m, dict) else str(m)}"
+      for m in user_memories[:5]
+    ]
+    memory_context = "USER HISTORY:\n" + "\n".join(memory_lines)
 
   # Find best next question from pgvector
   if state["questions_asked"] > 0 and state.get("evaluation"):
@@ -585,7 +587,12 @@ class CoachAgentRunner:
         query=f"interview preparation for {role}",
         user_id=user_id, limit=10
       )
-      memories = memories_result.get("results", [])
+      if isinstance(memories_result, dict):
+        memories = memories_result.get("results", [])
+      elif isinstance(memories_result, list):
+        memories = memories_result
+      else:
+        memories = []
     except Exception as mem_err:
       logger.error("mem0_search_failed", error=str(mem_err))
 

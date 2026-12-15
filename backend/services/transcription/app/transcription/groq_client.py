@@ -13,7 +13,8 @@ class GroqTranscriptionClient:
   def __init__(self):
     self.client = AsyncOpenAI(
       api_key=settings.groq_api_key,
-      base_url=settings.groq_base_url
+      base_url=settings.groq_base_url,
+      max_retries=0
     )
     self.logger = get_logger("groq_client")
 
